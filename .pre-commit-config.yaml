@@ -1,7 +1,7 @@
 # Vérifications rapides à chaque commit. Les tests complets tournent en CI.
 # Installation : .venv/bin/pre-commit install
 # La spec est le document de référence de l'utilisateur : aucun hook n'y touche.
-exclude: ^spec-recalage-batterie\.md$
+exclude: ^docs/spec-recalage-batterie\.md$
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0

@@ -9,7 +9,7 @@ import pytest
 import soundfile as sf
 
 pytest.importorskip("PySide6")
-from PySide6.QtCore import QEventLoop, QTimer
+from PySide6.QtCore import QEventLoop, QThread, QTimer
 from PySide6.QtWidgets import QApplication
 
 from phasedrums.gui.main_window import MainWindow
@@ -92,4 +92,21 @@ def test_gui_defaults_follow_analysis_decisions(app):
     assert win.phat_check.isChecked()
     assert win.window_spin.minimum() == 20.0
     assert "une seule frappe à la fois" in win.notes_label.text()
+    win.close()
+
+
+def test_no_worker_thread_still_runs_when_measure_is_done(app, tmp_path):
+    # Régression CI (Linux, Python 3.14) : measure_done était émis alors que le QThread
+    # tournait encore ; la fenêtre détruite juste après le détruisait actif → arrêt
+    # fatal de Qt. On relève l'état du thread au moment exact de l'émission.
+    win = MainWindow()
+    win.set_files([str(_kit_file(tmp_path))])
+    win.set_assignment_rows([("oh_g", 1), ("oh_d", 2), ("sn", 3)])
+    running_at_done = []
+    win.measure_done.connect(
+        lambda: running_at_done.append(any(t.isRunning() for t in win.findChildren(QThread)))
+    )
+    win.start_measure()
+    _wait(win.measure_done)
+    assert running_at_done == [False]
     win.close()

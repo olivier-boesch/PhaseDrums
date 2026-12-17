@@ -1,7 +1,7 @@
 # PhaseDrums — premier draft (partie diagnostic)
 
 Mesure du décalage temporel et de la polarité des micros de batterie par rapport aux
-overheads. Le logiciel ne traite pas le son. Spécification : [spec-recalage-batterie.md](spec-recalage-batterie.md).
+overheads. Le logiciel ne traite pas le son. Spécification : [docs/spec-recalage-batterie.md](docs/spec-recalage-batterie.md).
 
 Ce draft couvre **le diagnostic** : source audio (fichiers, capture), mesure, affichage.
 L'écriture des retards sur une table de mixage (§ 5) viendra plus tard. Dans l'interface,
@@ -81,7 +81,7 @@ négatif est signalé comme non applicable (§ 4.4).
 .venv/bin/python -m pytest
 ```
 
-Résultat : 141 tests réussis et 2 échecs attendus (`xfail`, voir ci-dessous).
+Tous les tests doivent passer, sauf deux échecs attendus (`xfail`, voir ci-dessous).
 - **Analyse** : critères du § 10 sur signaux synthétiques à graine fixe (caisse claire et
   grosse caisse avec clic de batte, retard fractionnaire par déphasage, RT60 0,8 s).
   Le bruit « −20 dB » est pris sous le RMS de toute la piste, silences compris. C'est la

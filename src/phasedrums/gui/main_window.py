@@ -102,6 +102,7 @@ class MainWindow(QMainWindow):
         self._outcome: MeasureOutcome | None = None
         self._thread = None
         self._worker: MeasureWorker | None = None
+        self._pending_error: str | None = None
 
         central = QWidget()
         layout = QVBoxLayout(central)
@@ -392,7 +393,11 @@ class MainWindow(QMainWindow):
         self._worker.progress.connect(self.progress_bar.setValue)
         self._worker.finished.connect(self._on_measured)
         self._worker.failed.connect(self._on_failed)
+        self._pending_error = None
         self._thread = start_in_thread(self._worker, self)
+        # La mesure n'est finie que lorsque le thread a fini : détruire un QThread
+        # encore actif (fenêtre fermée juste après) provoque un arrêt fatal de Qt.
+        self._thread.finished.connect(self._on_thread_finished)
 
     def _build_request(self) -> MeasureRequest:
         params = AnalysisParams(
@@ -415,22 +420,25 @@ class MainWindow(QMainWindow):
             duration_s=self.duration_spin.value(),
         )
 
-    def _finish_run(self) -> None:
-        self._thread = None
-        self._worker = None
-        self.measure_button.setEnabled(True)
-        self.measure_done.emit()
-
     def _on_failed(self, message: str) -> None:
-        self._finish_run()
-        self.show_error(message)
+        # Affiché une fois le thread terminé : une boîte modale ouverte ici
+        # retarderait la fin de la mesure.
+        self._pending_error = message
 
     def _on_measured(self, outcome: MeasureOutcome) -> None:
         self._outcome = outcome
         self._fill_results(outcome)
-        self._finish_run()
         if self.results_table.rowCount():
             self.results_table.selectRow(0)
+
+    def _on_thread_finished(self) -> None:
+        self._thread = None
+        self._worker = None
+        self.measure_button.setEnabled(True)
+        error, self._pending_error = self._pending_error, None
+        if error is not None:
+            self.show_error(error)
+        self.measure_done.emit()
 
     # --- zone 4 : résultats -------------------------------------------------
 
@@ -519,10 +527,14 @@ class MainWindow(QMainWindow):
         QMessageBox.warning(self, "PhaseDrums", message)
 
     def closeEvent(self, event) -> None:  # noqa: N802 (nom imposé par Qt)
-        if self._thread is not None and self._worker is not None:
+        if self._thread is not None:
             self._worker.request_stop()
             self._thread.quit()
-            self._thread.wait(THREAD_STOP_WAIT_MS)
+            if not self._thread.wait(THREAD_STOP_WAIT_MS):
+                # Jamais détruire un thread actif : on refuse la fermeture.
+                event.ignore()
+                self.show_error("Mesure en cours : fermeture impossible pour l'instant.")
+                return
         super().closeEvent(event)
 
 
