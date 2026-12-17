@@ -38,7 +38,8 @@ class SmokeFailure(Exception):
 
 
 def main() -> int:
-    sys.stdout.reconfigure(line_buffering=True)  # sortie dans l'ordre, même dans la CI
+    # UTF-8 pour le journal de la CI ; tampon par ligne pour garder l'ordre des messages.
+    sys.stdout.reconfigure(encoding="utf-8", line_buffering=True)
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("dist", type=Path)
     parser.add_argument("--tag", help="tag de release, ex. v0.1.0")
@@ -144,9 +145,17 @@ def wait_for_startup(process: subprocess.Popen, log: Path) -> str | None:
 
 
 def stop(process: subprocess.Popen) -> None:
-    """Arrêt propre d'abord : en mode « un fichier », le lanceur PyInstaller transmet
-    SIGTERM au processus enfant, alors que SIGKILL laisserait l'enfant orphelin."""
-    process.terminate()
+    """Arrête le lanceur PyInstaller (mode « un fichier ») ET l'application, son enfant.
+
+    Sous Linux, le lanceur transmet SIGTERM à l'enfant ; SIGKILL le laisserait orphelin.
+    Sous Windows, terminate() ne tue que le lanceur : on tue l'arbre entier.
+    """
+    if sys.platform == "win32":
+        subprocess.run(
+            ["taskkill", "/T", "/F", "/PID", str(process.pid)], capture_output=True, check=False
+        )
+    else:
+        process.terminate()
     try:
         process.wait(timeout=15)
     except subprocess.TimeoutExpired:

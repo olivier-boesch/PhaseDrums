@@ -39,7 +39,7 @@ gh run list --limit 3                        # état de la CI
 - `sounddevice` s'importe tard, après `SD_ENABLE_ASIO=1` ; les tests utilisent un faux module → `audio/capture.py`, `tests/test_capture.py`.
 - Les tests n'écrivent jamais dans `~/.phasedrums` : `PHASEDRUMS_HOME` pointe vers un dossier temporaire → `tests/conftest.py`.
 - ruff-format reformate les blocs Python des fichiers Markdown : la spec est exclue des hooks → `.pre-commit-config.yaml`.
-- PyInstaller onefile (Linux) : SIGKILL laisse l'enfant orphelin, qui garde les tuyaux ouverts ; terminate d'abord, sortie vers un fichier → `packaging/smoke_test.py`.
+- PyInstaller onefile : l'appli est un enfant du lanceur ; Linux : SIGKILL l'orpheline (terminate d'abord), Windows : terminate ne tue que le lanceur (taskkill /T) → `packaging/smoke_test.py`.
 - Exécutable Windows : vers un tuyau, sa sortie est en cp1252, pas en UTF-8 ; et sans serveur audio, sounddevice échoue dès l'import → `packaging/smoke_test.py`, `audio/capture.py`.
 - Version : seule source `phasedrums/__init__.py` ; un tag `vX.Y.Z` différent fait échouer la CI → README, « Exécutables ».
 - Shell zsh : une variable non citée n'est pas découpée en mots ; passer des listes de fichiers par `xargs`.
