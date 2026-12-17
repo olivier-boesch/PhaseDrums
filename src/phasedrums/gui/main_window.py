@@ -42,6 +42,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from .. import __version__
 from ..analysis.align import (
     MAX_WINDOW_MS,
     REFERENCE_MODES,
@@ -582,4 +583,5 @@ def run() -> int:
     app = QApplication.instance() or QApplication(sys.argv)
     window = MainWindow()
     window.show()
+    log.info("Interface démarrée (version %s)", __version__)
     return app.exec()

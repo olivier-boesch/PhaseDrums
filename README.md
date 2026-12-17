@@ -92,8 +92,8 @@ Tous les tests doivent passer, sauf deux échecs attendus (`xfail`, voir ci-dess
 - **Capture** : faux module `sounddevice` (sélection des canaux, blocs perdus, paramètres).
 - **Interface** : test de fumée sans écran (`offscreen`) : mesure complète, tableau, courbes.
 
-**Non testé** : ASIO et matériel réel, Windows, PyInstaller. L'interface n'est testée qu'en
-fumée.
+**Non testé** : ASIO et matériel réel. L'interface n'est testée qu'en fumée ; les
+exécutables, par les tests de fumée décrits dans « Exécutables ».
 
 ## Développement
 
@@ -114,6 +114,44 @@ Dépendances de développement (extra `dev`, jamais embarquées dans l'exécutab
 pour les tests, `pre-commit` pour les hooks. Ruff n'est pas une dépendance du projet :
 pre-commit l'installe dans son propre environnement, à la version figée dans
 [.pre-commit-config.yaml](.pre-commit-config.yaml).
+
+## Exécutables
+
+La CI fabrique deux exécutables autonomes (PyInstaller, un seul fichier) pour Windows et
+Linux, une fois le lint et les tests verts :
+- `PhaseDrums` : l'interface, sans console (sous Windows) ;
+- `phasedrums-cli` : la ligne de commande (`analyse`, `peripheriques`, `capture`).
+
+Chaque exécutable passe ensuite des tests de fumée
+([packaging/smoke_test.py](packaging/smoke_test.py)) : `--version`, analyse d'un WAV
+synthétique (3,000 ms, stable), liste des périphériques avec ASIO activé, démarrage de
+l'interface sans écran. Les fichiers sont publiés comme artefacts du run GitHub Actions
+(30 jours), nommés `PhaseDrums-<version>-<windows|linux>`.
+
+**Publier une version** : mettre `__version__` à jour dans
+[src/phasedrums/\_\_init\_\_.py](src/phasedrums/__init__.py) (seule source de la version),
+committer, puis pousser un tag de la même version :
+
+```sh
+git tag v0.1.0 && git push origin v0.1.0
+```
+
+La CI refuse un tag qui ne correspond pas à `__version__`, puis crée la release GitHub avec
+les quatre exécutables.
+
+Construire en local (dans `dist/`) :
+
+```sh
+.venv/bin/pip install -e ".[build]"
+.venv/bin/pyinstaller --noconfirm --clean packaging/phasedrums.spec
+.venv/bin/python packaging/smoke_test.py dist
+```
+
+Dépendance de fabrication (extra `build`, jamais embarquée) : `pyinstaller`, demandée par la
+spec (§ 2), à version figée pour des builds reproductibles. Sous Linux, PyInstaller
+embarque la bibliothèque PortAudio du système de build : la CI installe `libportaudio2`
+avant la fabrication. Les exécutables ne sont pas signés : Windows SmartScreen peut avertir
+au premier lancement.
 
 ## Décisions du 16/12/2026
 
@@ -196,4 +234,4 @@ Protocol* (P.-G. Maillot), *Qu MIDI Protocol V1.9* et *Qu-5/6/7 MIDI Protocol Is
   et enregistrée, sans aucun accès réseau.
 - **Interface** : colonnes « valeur quantifiée », résidu et f₁ (elles dépendent du pilote) ;
   boutons Appliquer, Annuler, A/B ; mode simulation ; sauvegardes horodatées.
-- **Emballage PyInstaller** (§ 9, phase 5).
+- **Exécutables** : à essayer sur le PC de régie (ASIO, XR18, DVS).

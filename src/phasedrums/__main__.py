@@ -16,6 +16,7 @@ from collections.abc import Sequence
 
 import numpy as np
 
+from . import __version__
 from .analysis.align import AnalysisParams, TrackResult
 from .analysis.kit import KitError, KitResult, analyse_kit
 from .audio.capture import AudioCaptureError
@@ -214,6 +215,7 @@ def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="phasedrums", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
+    parser.add_argument("--version", action="version", version=f"phasedrums {__version__}")
     sub = parser.add_subparsers(dest="command")
     sub.add_parser("gui", help="interface graphique")
 

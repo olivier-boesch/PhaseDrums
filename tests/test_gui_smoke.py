@@ -110,3 +110,15 @@ def test_no_worker_thread_still_runs_when_measure_is_done(app, tmp_path):
     _wait(win.measure_done)
     assert running_at_done == [False]
     win.close()
+
+
+def test_startup_is_logged_once_the_window_is_shown(app):
+    # Sert au test de fumée de l'exécutable en CI : sans console, la ligne de
+    # journal est la seule preuve que l'interface a démarré.
+    from phasedrums.gui.main_window import run
+    from phasedrums.storage import app_dir
+
+    QTimer.singleShot(0, app.quit)
+    assert run() == 0
+    log = (app_dir() / "phasedrums.log").read_text(encoding="utf-8")
+    assert "Interface démarrée" in log

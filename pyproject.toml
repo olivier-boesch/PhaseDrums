@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "phasedrums"
-version = "0.1.0"
+dynamic = ["version"]
 description = "Mesure du décalage et de la polarité des micros de batterie, envoi des retards à la console"
 requires-python = ">=3.11"
 dependencies = [
@@ -21,9 +21,14 @@ dependencies = [
 # Outils de développement uniquement (non embarqués) : tests, et pre-commit qui installe
 # lui-même ruff (lint et formatage) dans son propre environnement.
 dev = ["pytest", "pre-commit"]
+# Fabrication des exécutables (CI) ; version figée pour des builds reproductibles.
+build = ["pyinstaller==6.22.3"]
 
 [project.scripts]
 phasedrums = "phasedrums.__main__:main"
+
+[tool.setuptools.dynamic]
+version = { attr = "phasedrums.__version__" }
 
 [tool.setuptools.packages.find]
 where = ["src"]

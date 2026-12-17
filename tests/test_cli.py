@@ -1,6 +1,7 @@
 """Ligne de commande (spec § 9, phase 1) : python -m phasedrums analyse ..."""
 
 import numpy as np
+import pytest
 import soundfile as sf
 
 from phasedrums.__main__ import main
@@ -74,3 +75,12 @@ def test_direct_flag_selects_plain_correlation(tmp_path, capsys):
 def test_report_reminds_one_strike_at_a_time(tmp_path, capsys):
     main(["analyse", *_write_kit(tmp_path), "--voies", "sn"])
     assert "une seule frappe à la fois" in capsys.readouterr().out
+
+
+def test_version_flag_prints_package_version(capsys):
+    from phasedrums import __version__
+
+    with pytest.raises(SystemExit) as exit_info:
+        main(["--version"])
+    assert exit_info.value.code == 0
+    assert capsys.readouterr().out.strip() == f"phasedrums {__version__}"
