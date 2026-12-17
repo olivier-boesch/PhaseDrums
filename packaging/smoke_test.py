@@ -13,6 +13,7 @@ Code de sortie 1 au premier échec.
 from __future__ import annotations
 
 import argparse
+import locale
 import os
 import subprocess
 import sys
@@ -28,9 +29,16 @@ from phasedrums import __version__  # noqa: E402  (après l'ajout au chemin)
 GUI_START_TIMEOUT_S = 90
 COMMAND_TIMEOUT_S = 120
 SUFFIX = ".exe" if sys.platform == "win32" else ""
+# Vers un tuyau, l'exécutable écrit dans l'encodage local (cp1252 sous Windows), pas en UTF-8.
+CHILD_ENCODING = locale.getencoding()
+
+
+class SmokeFailure(Exception):
+    """Échec d'un test de fumée ; le message est montré tel quel."""
 
 
 def main() -> int:
+    sys.stdout.reconfigure(line_buffering=True)  # sortie dans l'ordre, même dans la CI
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("dist", type=Path)
     parser.add_argument("--tag", help="tag de release, ex. v0.1.0")
@@ -52,7 +60,10 @@ def main() -> int:
             lambda: check_gui_starts(gui, env, Path(env["PHASEDRUMS_HOME"])),
         )
         for check in checks:
-            error = check()
+            try:
+                error = check()
+            except SmokeFailure as exc:
+                error = str(exc)
             if error:
                 return fail(error)
     print("Tests de fumée : tout est vert.")
@@ -60,10 +71,13 @@ def main() -> int:
 
 
 def run(command: list[str], env: dict) -> subprocess.CompletedProcess:
-    return subprocess.run(
-        command, env=env, capture_output=True, text=True, encoding="utf-8",
-        timeout=COMMAND_TIMEOUT_S,
+    result = subprocess.run(
+        command, env=env, capture_output=True, text=True, encoding=CHILD_ENCODING,
+        errors="replace", timeout=COMMAND_TIMEOUT_S,
     )  # fmt: skip
+    if "Traceback" in result.stderr:  # une erreur ne montre jamais de trace Python
+        raise SmokeFailure(f"trace Python ({' '.join(command[1:])}) :\n{result.stderr}")
+    return result
 
 
 def check_version(cli: Path, env: dict, tag: str | None) -> str | None:
@@ -113,7 +127,7 @@ def check_gui_starts(gui: Path, env: dict, home: Path) -> str | None:
         finally:
             stop(process)
     if error:
-        return f"{error}\n{output.read_text(encoding='utf-8', errors='replace')}"
+        return f"{error}\n{output.read_text(encoding=CHILD_ENCODING, errors='replace')}"
     print("OK interface démarrée")
     return None
 
@@ -141,7 +155,7 @@ def stop(process: subprocess.Popen) -> None:
 
 
 def fail(message: str) -> int:
-    print(f"ÉCHEC : {message}", file=sys.stderr)
+    print(f"ÉCHEC : {message}", flush=True)
     return 1
 
 

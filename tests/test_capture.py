@@ -115,3 +115,17 @@ def test_progress_callback_reaches_100(fake_sd):
     seen = []
     capture.record(device=0, channels=[1], fs=48_000, duration_s=0.1, progress=seen.append)
     assert seen[-1] == 100
+
+
+def test_portaudio_that_fails_to_start_gives_a_clear_error(monkeypatch, tmp_path):
+    # Comme sounddevice sans serveur audio : Pa_Initialize échoue dès l'import.
+    (tmp_path / "sounddevice.py").write_text(
+        "class PortAudioError(Exception):\n"
+        "    pass\n"
+        "raise PortAudioError(\"Error initializing PortAudio: 'Can't connect to server'\")\n",
+        encoding="utf-8",
+    )
+    monkeypatch.delitem(sys.modules, "sounddevice", raising=False)
+    monkeypatch.syspath_prepend(str(tmp_path))
+    with pytest.raises(capture.AudioCaptureError, match="PortAudio n'a pas pu démarrer"):
+        capture.list_input_devices()

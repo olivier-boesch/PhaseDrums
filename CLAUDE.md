@@ -40,5 +40,6 @@ gh run list --limit 3                        # état de la CI
 - Les tests n'écrivent jamais dans `~/.phasedrums` : `PHASEDRUMS_HOME` pointe vers un dossier temporaire → `tests/conftest.py`.
 - ruff-format reformate les blocs Python des fichiers Markdown : la spec est exclue des hooks → `.pre-commit-config.yaml`.
 - PyInstaller onefile (Linux) : SIGKILL laisse l'enfant orphelin, qui garde les tuyaux ouverts ; terminate d'abord, sortie vers un fichier → `packaging/smoke_test.py`.
+- Exécutable Windows : vers un tuyau, sa sortie est en cp1252, pas en UTF-8 ; et sans serveur audio, sounddevice échoue dès l'import → `packaging/smoke_test.py`, `audio/capture.py`.
 - Version : seule source `phasedrums/__init__.py` ; un tag `vX.Y.Z` différent fait échouer la CI → README, « Exécutables ».
 - Shell zsh : une variable non citée n'est pas découpée en mots ; passer des listes de fichiers par `xargs`.

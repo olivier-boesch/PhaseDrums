@@ -54,6 +54,10 @@ def _sounddevice():
         raise AudioCaptureError(f"PortAudio introuvable : {exc}") from None
     except ImportError:
         raise AudioCaptureError("Le module sounddevice n'est pas installé.") from None
+    except Exception as exc:  # PortAudioError : Pa_Initialize échoue dès l'import
+        raise AudioCaptureError(
+            f"PortAudio n'a pas pu démarrer (pilote ou serveur audio indisponible) : {exc}"
+        ) from None
     return sd
 
 
