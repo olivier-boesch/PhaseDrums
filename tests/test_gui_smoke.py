@@ -1,4 +1,5 @@
 """Test de fumée de l'interface, sans écran (QT_QPA_PLATFORM=offscreen), sans pytest-qt."""
+
 import os
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -12,7 +13,7 @@ from PySide6.QtCore import QEventLoop, QTimer
 from PySide6.QtWidgets import QApplication
 
 from phasedrums.gui.main_window import MainWindow
-from synth import FS, fractional_shift, make_session
+from synth import FS, make_session
 
 
 @pytest.fixture(scope="module")
@@ -39,7 +40,7 @@ def test_measure_from_file_fills_results_and_plots(app, tmp_path):
     win.set_files([str(_kit_file(tmp_path))])
     win.set_assignment_rows([("oh_g", 1), ("oh_d", 2), ("sn", 3)])
     win.start_measure()
-    assert not win.measure_button.isEnabled()          # pas de double lancement
+    assert not win.measure_button.isEnabled()  # pas de double lancement
     _wait(win.measure_done)
 
     assert win.measure_button.isEnabled()
@@ -74,9 +75,11 @@ def test_console_zone_is_present_but_disabled(app):
 
 def test_console_channel_survives_the_assignment_table(app):
     from phasedrums.storage import Voice
+
     win = MainWindow()
-    win.set_assignment_rows([Voice("oh_g", 1), Voice("sn", 3, console=5),
-                             Voice("kick", 4, enabled=False)])
+    win.set_assignment_rows(
+        [Voice("oh_g", 1), Voice("sn", 3, console=5), Voice("kick", 4, enabled=False)]
+    )
     voices = win.current_assignment().voices
     assert voices[1].console == 5
     assert voices[0].console is None

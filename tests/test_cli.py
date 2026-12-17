@@ -1,4 +1,5 @@
 """Ligne de commande (spec § 9, phase 1) : python -m phasedrums analyse ..."""
+
 import numpy as np
 import soundfile as sf
 
@@ -31,8 +32,18 @@ def test_analyse_mono_files_named_by_role(tmp_path, capsys):
 
 
 def test_analyse_multitrack_with_channel_map(tmp_path, capsys):
-    code = main(["analyse", *_write_kit(tmp_path, mono=False), "--ref", "oh",
-                 "--voies", "sn,kick", "--canaux", "oh_g=1,oh_d=2,sn=3,kick=4"])
+    code = main(
+        [
+            "analyse",
+            *_write_kit(tmp_path, mono=False),
+            "--ref",
+            "oh",
+            "--voies",
+            "sn,kick",
+            "--canaux",
+            "oh_g=1,oh_d=2,sn=3,kick=4",
+        ]
+    )
     out = capsys.readouterr().out
     assert code == 0
     assert "Grosse caisse" in out and "2.000" in out
@@ -53,7 +64,8 @@ def test_missing_file_is_a_clear_error(tmp_path, capsys):
 
 
 def test_direct_flag_selects_plain_correlation(tmp_path, capsys):
-    from phasedrums.__main__ import _parser, _params
+    from phasedrums.__main__ import _params, _parser
+
     args = _parser().parse_args(["analyse", "x.wav", "--direct"])
     assert _params(args).phat is False
     assert _params(_parser().parse_args(["analyse", "x.wav"])).phat is True

@@ -2,6 +2,7 @@
 
 Aucun `eval`, aucun `pickle` : le JSON est lu avec `json` puis chaque champ est vérifié.
 """
+
 from __future__ import annotations
 
 import json
@@ -29,9 +30,9 @@ class StorageError(Exception):
 
 @dataclass(frozen=True)
 class Voice:
-    role: str                    # identifiant : oh_g, oh_d, sn, kick, tom1…
-    channel: int                 # canal audio capturé, à partir de 1
-    console: int | None = None   # voie console correspondante (pilotage : phase ultérieure)
+    role: str  # identifiant : oh_g, oh_d, sn, kick, tom1…
+    channel: int  # canal audio capturé, à partir de 1
+    console: int | None = None  # voie console correspondante (pilotage : phase ultérieure)
     enabled: bool = True
 
 
@@ -49,6 +50,7 @@ class Assignment:
 
 # --- chemins ---------------------------------------------------------------
 
+
 def app_dir() -> Path:
     """Dossier utilisateur de l'application (variable PHASEDRUMS_HOME pour les tests)."""
     override = os.environ.get("PHASEDRUMS_HOME")
@@ -58,6 +60,7 @@ def app_dir() -> Path:
 
 
 # --- affectation -----------------------------------------------------------
+
 
 def check_assignment(assignment: Assignment) -> None:
     """Applique à une affectation construite en mémoire (ex. depuis l'interface) les mêmes
@@ -105,8 +108,9 @@ def _validate_assignment(data: object) -> Assignment:
     if data["version"] != FORMAT_VERSION:
         raise StorageError(f"Version de format non prise en charge : {data['version']!r}")
     if data["reference"] not in REFERENCE_MODES:
-        raise StorageError(f"Référence inconnue : {data['reference']!r} "
-                           f"(attendu : {', '.join(REFERENCE_MODES)})")
+        raise StorageError(
+            f"Référence inconnue : {data['reference']!r} (attendu : {', '.join(REFERENCE_MODES)})"
+        )
     if not isinstance(data["voies"], list):
         raise StorageError("« voies » doit être une liste.")
 
@@ -123,8 +127,9 @@ def _validate_voice(item: object, index: int) -> Voice:
     if not isinstance(role, str) or not ROLE_PATTERN.match(role):
         raise StorageError(f"{where} : rôle invalide {role!r} (minuscules, chiffres, _).")
     if not _is_int(channel) or not 1 <= channel <= MAX_AUDIO_CHANNEL:
-        raise StorageError(f"{where} : canal audio invalide {channel!r} "
-                           f"(entier de 1 à {MAX_AUDIO_CHANNEL}).")
+        raise StorageError(
+            f"{where} : canal audio invalide {channel!r} (entier de 1 à {MAX_AUDIO_CHANNEL})."
+        )
     if console is not None and (not _is_int(console) or console < 1):
         raise StorageError(f"{where} : voie console invalide {console!r}.")
     if not isinstance(enabled, bool):
@@ -155,6 +160,7 @@ def _expect_unique(values: list, what: str) -> None:
 
 # --- journal ---------------------------------------------------------------
 
+
 def setup_logging() -> logging.Logger:
     """Journal texte dans le dossier utilisateur, rotation à 1 Mo. Idempotent."""
     logger = logging.getLogger("phasedrums")
@@ -164,8 +170,9 @@ def setup_logging() -> logging.Logger:
             logger.removeHandler(h)
             h.close()
     if not any(isinstance(h, RotatingFileHandler) for h in logger.handlers):
-        handler = RotatingFileHandler(log_path, maxBytes=LOG_MAX_BYTES,
-                                      backupCount=LOG_BACKUPS, encoding="utf-8")
+        handler = RotatingFileHandler(
+            log_path, maxBytes=LOG_MAX_BYTES, backupCount=LOG_BACKUPS, encoding="utf-8"
+        )
         handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s : %(message)s"))
         logger.addHandler(handler)
     logger.setLevel(logging.INFO)

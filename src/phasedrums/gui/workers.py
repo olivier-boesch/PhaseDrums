@@ -3,6 +3,7 @@
 L'interface ne gèle jamais : tout ce qui touche au disque, au pilote audio ou au calcul
 tourne dans un QThread. Les erreurs remontent en texte clair, jamais en trace Python.
 """
+
 from __future__ import annotations
 
 import logging
@@ -27,8 +28,8 @@ USER_ERRORS = (AudioFileError, AudioCaptureError, StorageError, KitError, ValueE
 class MeasureRequest:
     assignment: Assignment
     params: AnalysisParams
-    files: tuple[str, ...] = ()       # source fichiers si non vide
-    device: int | None = None         # sinon, périphérique de capture
+    files: tuple[str, ...] = ()  # source fichiers si non vide
+    device: int | None = None  # sinon, périphérique de capture
     fs: int = 48_000
     duration_s: float = 8.0
 
@@ -36,14 +37,14 @@ class MeasureRequest:
 @dataclass(frozen=True)
 class MeasureOutcome:
     fs: int
-    tracks: dict[str, np.ndarray]     # rôle → piste, pour l'affichage
+    tracks: dict[str, np.ndarray]  # rôle → piste, pour l'affichage
     kit: KitResult
     overflows: int
 
 
 class MeasureWorker(QObject):
     progress = Signal(int)
-    finished = Signal(object)   # MeasureOutcome
+    finished = Signal(object)  # MeasureOutcome
     failed = Signal(str)
 
     def __init__(self, request: MeasureRequest) -> None:
@@ -81,13 +82,20 @@ class MeasureWorker(QObject):
         else:
             if req.device is None:
                 raise ValueError("Aucun périphérique audio choisi.")
-            cap = record(req.device, [v.channel for v in voices], req.fs, req.duration_s,
-                         progress=self.progress.emit, should_stop=self._stop.is_set)
+            cap = record(
+                req.device,
+                [v.channel for v in voices],
+                req.fs,
+                req.duration_s,
+                progress=self.progress.emit,
+                should_stop=self._stop.is_set,
+            )
             fs, overflows = cap.fs, cap.overflows
             tracks = {v.role: cap.data[:, i].astype(float) for i, v in enumerate(voices)}
         roles = [v.role for v in voices if v.role not in OVERHEAD_ROLES]
-        kit = analyse_kit(tracks, fs, reference=req.assignment.reference, roles=roles,
-                          params=req.params)
+        kit = analyse_kit(
+            tracks, fs, reference=req.assignment.reference, roles=roles, params=req.params
+        )
         self.progress.emit(100)
         return MeasureOutcome(fs, tracks, kit, overflows)
 

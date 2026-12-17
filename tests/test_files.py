@@ -1,4 +1,5 @@
 """Lecture des fichiers WAV (spec § 3.1)."""
+
 import numpy as np
 import pytest
 import soundfile as sf

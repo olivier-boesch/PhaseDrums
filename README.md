@@ -95,6 +95,26 @@ Résultat : 141 tests réussis et 2 échecs attendus (`xfail`, voir ci-dessous).
 **Non testé** : ASIO et matériel réel, Windows, PyInstaller. L'interface n'est testée qu'en
 fumée.
 
+## Développement
+
+```sh
+.venv/bin/pip install -e ".[dev]"
+.venv/bin/pre-commit install          # une fois par clone
+```
+
+- **pre-commit**, à chaque commit : lint et formatage avec ruff (lignes de 100 caractères,
+  règles E, W, F, I, B, UP, cible Python 3.11), espaces en fin de ligne, fins de fichier,
+  YAML et TOML valides, aucun fichier de plus de 1 Mo (pas de WAV dans le dépôt).
+  Pour tout vérifier à la main : `.venv/bin/pre-commit run --all-files`.
+- **CI GitHub Actions** ([.github/workflows/ci.yml](.github/workflows/ci.yml)), à chaque push
+  et pull request : les mêmes hooks, puis les tests sous Linux et Windows, avec Python 3.11
+  et 3.14, interface sans écran.
+
+Dépendances de développement (extra `dev`, jamais embarquées dans l'exécutable) : `pytest`
+pour les tests, `pre-commit` pour les hooks. Ruff n'est pas une dépendance du projet :
+pre-commit l'installe dans son propre environnement, à la version figée dans
+[.pre-commit-config.yaml](.pre-commit-config.yaml).
+
 ## Décisions du 16/12/2026
 
 1. **GCC-PHAT par défaut.** La corrélation simple reste disponible (`--direct`, ou la case à

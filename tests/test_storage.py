@@ -1,4 +1,6 @@
 """Affectation des voies en JSON (spec § 6.2, § 7) et journal (§ 7)."""
+
+import json
 import logging
 
 import pytest
@@ -14,9 +16,15 @@ def app_home(tmp_path, monkeypatch):
 
 
 def _kit() -> Assignment:
-    return Assignment(reference="somme", voices=(
-        Voice("oh_g", 1), Voice("oh_d", 2), Voice("sn", 3, console=5),
-        Voice("kick", 4, console=6, enabled=False)))
+    return Assignment(
+        reference="somme",
+        voices=(
+            Voice("oh_g", 1),
+            Voice("oh_d", 2),
+            Voice("sn", 3, console=5),
+            Voice("kick", 4, console=6, enabled=False),
+        ),
+    )
 
 
 def test_assignment_roundtrip(tmp_path):
@@ -31,25 +39,32 @@ def test_channel_lookup_by_role():
     assert kit.channel_of("tom1") is None
 
 
-@pytest.mark.parametrize("payload", [
-    "pas du json",
-    "[]",
-    '{"version": 2, "reference": "somme", "voies": []}',
-    '{"version": 1, "reference": "autre", "voies": []}',
-    '{"version": 1, "reference": "somme", "voies": [], "extra": 1}',
-    '{"version": 1, "reference": "somme", "voies": [{"role": "sn"}]}',
-    '{"version": 1, "reference": "somme", "voies": [{"role": "sn", "canal": "3", "console": null, "actif": true}]}',
-    '{"version": 1, "reference": "somme", "voies": [{"role": "sn", "canal": true, "console": null, "actif": true}]}',
-    '{"version": 1, "reference": "somme", "voies": [{"role": "sn", "canal": 0, "console": null, "actif": true}]}',
-    '{"version": 1, "reference": "somme", "voies": [{"role": "S N", "canal": 3, "console": null, "actif": true}]}',
-    '{"version": 1, "reference": "somme", "voies": [{"role": "sn", "canal": 3, "console": null, "actif": 1}]}',
-    ('{"version": 1, "reference": "somme", "voies": ['
-     '{"role": "sn", "canal": 3, "console": null, "actif": true},'
-     '{"role": "sn", "canal": 4, "console": null, "actif": true}]}'),
-    ('{"version": 1, "reference": "somme", "voies": ['
-     '{"role": "sn", "canal": 3, "console": null, "actif": true},'
-     '{"role": "kick", "canal": 3, "console": null, "actif": true}]}'),
-])
+SN = {"role": "sn", "canal": 3, "console": None, "actif": True}
+
+
+def _doc(*voices, version=1, reference="somme", **extra) -> str:
+    """Fichier d'affectation JSON ; chaque cas invalide ne change qu'un champ."""
+    return json.dumps({"version": version, "reference": reference, "voies": list(voices), **extra})
+
+
+INVALID = {
+    "pas du json": "pas du json",
+    "racine non objet": "[]",
+    "version inconnue": _doc(version=2),
+    "reference inconnue": _doc(reference="autre"),
+    "champ en trop": _doc(extra=1),
+    "voie incomplete": _doc({"role": "sn"}),
+    "canal en texte": _doc({**SN, "canal": "3"}),
+    "canal booleen": _doc({**SN, "canal": True}),
+    "canal nul": _doc({**SN, "canal": 0}),
+    "role invalide": _doc({**SN, "role": "S N"}),
+    "actif entier": _doc({**SN, "actif": 1}),
+    "role en double": _doc(SN, {**SN, "canal": 4}),
+    "canal en double": _doc(SN, {**SN, "role": "kick"}),
+}
+
+
+@pytest.mark.parametrize("payload", list(INVALID.values()), ids=list(INVALID))
 def test_invalid_assignment_is_rejected(tmp_path, payload):
     path = tmp_path / "bad.json"
     path.write_text(payload, encoding="utf-8")

@@ -1,4 +1,5 @@
 """Détection des frappes sur la piste du micro rapproché (spec § 4.2, étape 1)."""
+
 from __future__ import annotations
 
 import numpy as np
@@ -7,8 +8,9 @@ from scipy.ndimage import maximum_filter1d
 QUIET_MS = 20.0  # silence (sous le seuil) exigé avant un nouveau dépassement
 
 
-def detect_onsets(x: np.ndarray, fs: int, *, threshold_db: float = -20.0,
-                  dead_time_ms: float = 150.0) -> np.ndarray:
+def detect_onsets(
+    x: np.ndarray, fs: int, *, threshold_db: float = -20.0, dead_time_ms: float = 150.0
+) -> np.ndarray:
     """Indices des frappes : premier dépassement du seuil (relatif à la crête de la piste).
 
     Un dépassement ne compte que si le signal est resté sous le seuil pendant

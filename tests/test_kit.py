@@ -1,4 +1,5 @@
 """Analyse d'une batterie complète : référence OH, voies à recaler, contrôle des OH."""
+
 import numpy as np
 import pytest
 

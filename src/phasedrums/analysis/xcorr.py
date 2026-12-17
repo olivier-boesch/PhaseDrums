@@ -4,6 +4,7 @@ Convention de signe : `cross_correlate(ref, sig)` donne un pic au décalage +D q
 `ref` reçoit le signal D échantillons **après** `sig`. Un décalage positif est donc
 le retard à appliquer au micro rapproché `sig` pour l'aligner sur la référence.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -15,8 +16,9 @@ from scipy import signal
 _PHAT_EPS = 1e-6
 
 
-def cross_correlate(ref: np.ndarray, sig: np.ndarray, *, phat: bool = False
-                    ) -> tuple[np.ndarray, np.ndarray]:
+def cross_correlate(
+    ref: np.ndarray, sig: np.ndarray, *, phat: bool = False
+) -> tuple[np.ndarray, np.ndarray]:
     """Renvoie (décalages en échantillons, corrélation), mode `full`."""
     ref = np.asarray(ref, dtype=float)
     sig = np.asarray(sig, dtype=float)
@@ -31,7 +33,7 @@ def cross_correlate(ref: np.ndarray, sig: np.ndarray, *, phat: bool = False
     cross /= mag + _PHAT_EPS * (mag.max() if mag.max() > 0 else 1.0)
     cc = sfft.irfft(cross, nfft)
     # cc[k] pour k >= 0 au début, décalages négatifs repliés en fin de tableau.
-    corr = np.concatenate((cc[nfft - (len(sig) - 1):], cc[: len(ref)]))
+    corr = np.concatenate((cc[nfft - (len(sig) - 1) :], cc[: len(ref)]))
     return lags, corr
 
 
@@ -46,9 +48,9 @@ def parabolic_offset(y_m1: float, y0: float, y_p1: float) -> float:
 
 @dataclass(frozen=True)
 class Peak:
-    lag: float          # décalage fractionnaire, en échantillons
-    value: float        # corrélation signée au pic
-    at_bound: bool      # vrai pic hors de la plage de recherche : mesure à rejeter
+    lag: float  # décalage fractionnaire, en échantillons
+    value: float  # corrélation signée au pic
+    at_bound: bool  # vrai pic hors de la plage de recherche : mesure à rejeter
 
     @property
     def inverted(self) -> bool:
@@ -70,5 +72,6 @@ def find_peak(lags: np.ndarray, corr: np.ndarray, max_lag: int) -> Peak:
     delta = 0.0
     if not on_edge:
         delta = parabolic_offset(sign * corr[i - 1], sign * corr[i], sign * corr[i + 1])
-    return Peak(lag=float(lags[i]) + delta, value=float(corr[i]),
-                at_bound=bool(global_out or on_edge))
+    return Peak(
+        lag=float(lags[i]) + delta, value=float(corr[i]), at_bound=bool(global_out or on_edge)
+    )

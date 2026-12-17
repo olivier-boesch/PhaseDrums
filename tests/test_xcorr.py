@@ -8,7 +8,7 @@ from synth import FS, fractional_shift, snare_hit
 def _pair(delay_samples, invert=False, seed=0):
     rng = np.random.default_rng(seed)
     close = np.zeros(2048)
-    close[200:200 + 1000] = snare_hit(rng)[:1000]
+    close[200 : 200 + 1000] = snare_hit(rng)[:1000]
     ref = fractional_shift(close, delay_samples)
     return (-ref if invert else ref), close
 

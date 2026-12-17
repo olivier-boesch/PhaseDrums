@@ -1,4 +1,5 @@
 """Capture multicanal, testée avec un faux module sounddevice (pas de matériel ici)."""
+
 import sys
 import types
 
@@ -46,10 +47,13 @@ def _fake_sd(n_inputs=4, overflow_block=None, hostapi="ASIO"):
     sd.PortAudioError = type("PortAudioError", (Exception,), {})
     sd.sleep = lambda ms: None
     sd.query_devices = lambda: [
-        {"name": "Micro", "max_input_channels": n_inputs, "hostapi": 0,
-         "default_samplerate": 48000.0},
-        {"name": "Sortie", "max_input_channels": 0, "hostapi": 0,
-         "default_samplerate": 48000.0},
+        {
+            "name": "Micro",
+            "max_input_channels": n_inputs,
+            "hostapi": 0,
+            "default_samplerate": 48000.0,
+        },
+        {"name": "Sortie", "max_input_channels": 0, "hostapi": 0, "default_samplerate": 48000.0},
     ]
     sd.query_hostapis = lambda: [{"name": hostapi}]
     return sd
@@ -67,6 +71,7 @@ def fake_sd(monkeypatch):
         sd = _fake_sd(**kw)
         monkeypatch.setitem(sys.modules, "sounddevice", sd)
         return sd
+
     return install
 
 

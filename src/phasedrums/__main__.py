@@ -1,11 +1,12 @@
 """Point d'entrée : interface graphique par défaut, ou ligne de commande.
 
-    python -m phasedrums                              interface graphique
-    python -m phasedrums analyse kit.wav --canaux oh_g=1,oh_d=2,sn=3 --voies sn
-    python -m phasedrums analyse oh_g.wav oh_d.wav sn.wav kick.wav --ref oh
-    python -m phasedrums peripheriques
-    python -m phasedrums capture --peripherique 3 --canaux oh_g=1,oh_d=2,sn=3,kick=4
+python -m phasedrums                              interface graphique
+python -m phasedrums analyse kit.wav --canaux oh_g=1,oh_d=2,sn=3 --voies sn
+python -m phasedrums analyse oh_g.wav oh_d.wav sn.wav kick.wav --ref oh
+python -m phasedrums peripheriques
+python -m phasedrums capture --peripherique 3 --canaux oh_g=1,oh_d=2,sn=3,kick=4
 """
+
 from __future__ import annotations
 
 import argparse
@@ -25,16 +26,19 @@ from .storage import ROLE_PATTERN, StorageError, load_assignment, setup_logging
 USER_ERRORS = (AudioFileError, AudioCaptureError, StorageError, KitError, ValueError)
 REF_CHOICES = {"oh": "somme", "oh_g": "oh_g", "oh_d": "oh_d"}
 REF_LABELS = {"somme": "somme mono des overheads", "oh_g": "OH G", "oh_d": "OH D"}
-VALIDITY_NOTE = ("Rappel : toutes les voies doivent partager la même horloge et le même chemin "
-                 "de conversion, et être prélevées AVANT le retard de la console.\n"
-                 "Pendant la balance : une seule frappe à la fois, chaque fût frappé seul.")
+VALIDITY_NOTE = (
+    "Rappel : toutes les voies doivent partager la même horloge et le même chemin "
+    "de conversion, et être prélevées AVANT le retard de la console.\n"
+    "Pendant la balance : une seule frappe à la fois, chaque fût frappé seul."
+)
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     setup_logging()
     if args.command in (None, "gui"):
-        from .gui.main_window import run   # Qt n'est chargé que pour l'interface
+        from .gui.main_window import run  # Qt n'est chargé que pour l'interface
+
         return run()
     try:
         return args.handler(args)
@@ -45,29 +49,36 @@ def main(argv: Sequence[str] | None = None) -> int:
 
 # --- sous-commandes --------------------------------------------------------
 
+
 def _cmd_analyse(args: argparse.Namespace) -> int:
     rec = load_wavs(args.fichiers)
     reference, channel_map = _resolve_mapping(args, rec)
     tracks = {role: rec.channel(ch) for role, ch in channel_map.items()}
-    result = analyse_kit(tracks, rec.fs, reference=reference, roles=_roles(args),
-                         params=_params(args))
+    result = analyse_kit(
+        tracks, rec.fs, reference=reference, roles=_roles(args), params=_params(args)
+    )
     print(format_report(result))
     return 0
 
 
 def _cmd_devices(_args: argparse.Namespace) -> int:
     from .audio.capture import list_input_devices
+
     devices = list_input_devices()
     for d in devices:
         print(f"{d.index:3d}  {d.name}  [{d.hostapi}]  {d.max_inputs} entrées")
     if sys.platform == "win32" and not any(d.is_asio for d in devices):
-        print("Attention : aucun périphérique ASIO. Vérifier que sounddevice a été construit "
-              "avec ASIO (SD_ENABLE_ASIO=1).", file=sys.stderr)
+        print(
+            "Attention : aucun périphérique ASIO. Vérifier que sounddevice a été construit "
+            "avec ASIO (SD_ENABLE_ASIO=1).",
+            file=sys.stderr,
+        )
     return 0
 
 
 def _cmd_capture(args: argparse.Namespace) -> int:
     from .audio.capture import record
+
     channel_map = _parse_channel_map(args.canaux)
     roles_in_order = list(channel_map)
     print(f"Capture de {args.duree:g} s à {args.frequence} Hz…", file=sys.stderr)
@@ -76,16 +87,19 @@ def _cmd_capture(args: argparse.Namespace) -> int:
         print(f"Attention : {cap.overflows} bloc(s) perdu(s) pendant la capture.", file=sys.stderr)
     if args.sortie:
         import soundfile as sf
+
         sf.write(args.sortie, cap.data, cap.fs, subtype="FLOAT")
         print(f"Enregistré : {args.sortie}", file=sys.stderr)
     tracks = {role: cap.data[:, i] for i, role in enumerate(roles_in_order)}
-    result = analyse_kit(tracks, cap.fs, reference=REF_CHOICES[args.ref], roles=_roles(args),
-                         params=_params(args))
+    result = analyse_kit(
+        tracks, cap.fs, reference=REF_CHOICES[args.ref], roles=_roles(args), params=_params(args)
+    )
     print(format_report(result))
     return 0
 
 
 # --- affectation des pistes ------------------------------------------------
+
 
 def _resolve_mapping(args: argparse.Namespace, rec: Recording) -> tuple[str, dict[str, int]]:
     """Renvoie (référence, rôle → canal) depuis --affectation, --canaux ou les noms de fichiers."""
@@ -99,11 +113,14 @@ def _resolve_mapping(args: argparse.Namespace, rec: Recording) -> tuple[str, dic
     if len(args.fichiers) > 1:
         bad = [n for n in rec.names if not ROLE_PATTERN.match(n)]
         if bad:
-            raise ValueError(f"Noms de fichiers inutilisables comme rôles : {', '.join(bad)}. "
-                             "Nommer les fichiers oh_g.wav, oh_d.wav, sn.wav… ou utiliser --canaux.")
+            raise ValueError(
+                f"Noms de fichiers inutilisables comme rôles : {', '.join(bad)}. "
+                "Nommer les fichiers oh_g.wav, oh_d.wav, sn.wav… ou utiliser --canaux."
+            )
         return reference, {name: i for i, name in enumerate(rec.names, start=1)}
-    raise ValueError("Fichier multipiste : préciser --canaux (ex. oh_g=1,oh_d=2,sn=3) "
-                     "ou --affectation.")
+    raise ValueError(
+        "Fichier multipiste : préciser --canaux (ex. oh_g=1,oh_d=2,sn=3) ou --affectation."
+    )
 
 
 def _parse_channel_map(text: str) -> dict[str, int]:
@@ -128,10 +145,13 @@ def _params(args: argparse.Namespace) -> AnalysisParams:
 
 # --- rapport texte ---------------------------------------------------------
 
+
 def format_report(kit: KitResult) -> str:
     lines = [f"Référence : {REF_LABELS[kit.reference]}", VALIDITY_NOTE, ""]
-    header = (f"{'Voie':<15}{'Retard ms':>10}{'Éch.':>9}{'cm':>8}{'É.-type ms':>12}"
-              f"  {'Polarité':<9}{'État':<12}{'Frappes':>8}")
+    header = (
+        f"{'Voie':<15}{'Retard ms':>10}{'Éch.':>9}{'cm':>8}{'É.-type ms':>12}"
+        f"  {'Polarité':<9}{'État':<12}{'Frappes':>8}"
+    )
     lines += [header, "-" * len(header)]
     for role, r in kit.results.items():
         lines.append(_format_row(role, r))
@@ -142,7 +162,9 @@ def format_report(kit: KitResult) -> str:
     if kit.oh_warning:
         lines.append(f"Overheads : {kit.oh_warning}")
     elif not math.isnan(kit.oh_spread_ms):
-        lines.append(f"Overheads : écart OH G / OH D sur la caisse claire {kit.oh_spread_ms:.3f} ms.")
+        lines.append(
+            f"Overheads : écart OH G / OH D sur la caisse claire {kit.oh_spread_ms:.3f} ms."
+        )
     return "\n".join(lines)
 
 
@@ -150,8 +172,9 @@ def _format_row(role: str, r: TrackResult) -> str:
     if np.isnan(r.delay_samples):
         numbers = f"{'—':>10}{'—':>9}{'—':>8}{'—':>12}"
     else:
-        numbers = (f"{r.delay_ms:>10.3f}{r.delay_samples:>9.1f}{r.distance_cm:>8.1f}"
-                   f"{r.std_ms:>12.3f}")
+        numbers = (
+            f"{r.delay_ms:>10.3f}{r.delay_samples:>9.1f}{r.distance_cm:>8.1f}{r.std_ms:>12.3f}"
+        )
     polarity = {True: "inversée", False: "normale", None: "?"}[r.inverted]
     strikes = f"{r.n_valid}/{len(r.strikes)}"
     return f"{role_label(role):<15}{numbers}  {polarity:<9}{r.status.value:<12}{strikes:>8}"
@@ -159,21 +182,38 @@ def _format_row(role: str, r: TrackResult) -> str:
 
 # --- arguments -------------------------------------------------------------
 
+
 def _add_analysis_options(p: argparse.ArgumentParser, ref_default: str | None) -> None:
-    p.add_argument("--ref", choices=sorted(REF_CHOICES), default=ref_default,
-                   help="référence : oh (somme des OH, défaut), oh_g ou oh_d")
+    p.add_argument(
+        "--ref",
+        choices=sorted(REF_CHOICES),
+        default=ref_default,
+        help="référence : oh (somme des OH, défaut), oh_g ou oh_d",
+    )
     p.add_argument("--voies", help="voies à recaler, ex. sn,kick (défaut : toutes sauf les OH)")
-    p.add_argument("--direct", action="store_true",
-                   help="corrélation simple au lieu de GCC-PHAT (défaut : GCC-PHAT)")
-    p.add_argument("--fenetre", type=float, default=20.0,
-                   help="fenêtre en ms (retard maximal + 5 ms à 50 ms, défaut 20)")
-    p.add_argument("--seuil", type=float, default=-20.0,
-                   help="seuil de détection en dB sous la crête (défaut -20)")
+    p.add_argument(
+        "--direct",
+        action="store_true",
+        help="corrélation simple au lieu de GCC-PHAT (défaut : GCC-PHAT)",
+    )
+    p.add_argument(
+        "--fenetre",
+        type=float,
+        default=20.0,
+        help="fenêtre en ms (retard maximal + 5 ms à 50 ms, défaut 20)",
+    )
+    p.add_argument(
+        "--seuil",
+        type=float,
+        default=-20.0,
+        help="seuil de détection en dB sous la crête (défaut -20)",
+    )
 
 
 def _parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="phasedrums", description=__doc__,
-                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        prog="phasedrums", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     sub = parser.add_subparsers(dest="command")
     sub.add_parser("gui", help="interface graphique")
 

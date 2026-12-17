@@ -1,4 +1,5 @@
 """Rôles des micros : identifiants courts (fichiers, ligne de commande) et libellés affichés."""
+
 from __future__ import annotations
 
 OVERHEAD_ROLES = ("oh_g", "oh_d")

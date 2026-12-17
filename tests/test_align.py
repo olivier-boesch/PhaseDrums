@@ -1,12 +1,19 @@
 """Critères d'acceptation de l'analyse (spec § 10) et calculs dérivés (§ 4.3 à 4.6)."""
+
 import math
 
 import numpy as np
 import pytest
 
 from phasedrums.analysis.align import (
-    AnalysisParams, Status, build_reference, check_overheads, comb_f1, measure,
-    quantize, residual_color,
+    AnalysisParams,
+    Status,
+    build_reference,
+    check_overheads,
+    comb_f1,
+    measure,
+    quantize,
+    residual_color,
 )
 from phasedrums.analysis.onsets import detect_onsets
 from synth import FS, make_session
@@ -21,7 +28,8 @@ TOL_3MS = 0.01  # ms
 KICK_DIRECT_BIAS = pytest.mark.xfail(
     strict=True,
     reason="Biais de fenêtrage aux mêmes indices sur grosse caisse en corrélation simple "
-           "(3,000 ms → 2,56 ms en Tukey 20 ms)")
+    "(3,000 ms → 2,56 ms en Tukey 20 ms)",
+)
 
 
 def _cases(kinds=("snare", "kick")):
@@ -83,6 +91,7 @@ def test_unstable_message_suggests_phat_when_disabled():
 
 # --- décisions du 16/12/2026 -----------------------------------------------
 
+
 def test_gcc_phat_is_the_default():
     assert AnalysisParams().phat is True
 
@@ -135,6 +144,7 @@ def test_distance_in_cm():
 
 # --- détection des frappes -------------------------------------------------
 
+
 def test_onsets_one_per_strike_with_dead_time():
     _, close = make_session("snare", n_hits=8)
     onsets = detect_onsets(close, FS, threshold_db=-20.0, dead_time_ms=150.0)
@@ -143,6 +153,7 @@ def test_onsets_one_per_strike_with_dead_time():
 
 
 # --- référence overheads (§ 4.5) -------------------------------------------
+
 
 def test_reference_modes():
     a, b = np.ones(4), np.zeros(4)
@@ -166,6 +177,7 @@ def test_overheads_equidistant_no_warning():
 
 
 # --- quantification et erreur résiduelle (§ 4.6) --------------------------
+
 
 def test_quantize_rounds_to_step_and_clamps():
     assert quantize(3.006, step_ms=0.02, max_ms=1000) == (pytest.approx(3.0), False)

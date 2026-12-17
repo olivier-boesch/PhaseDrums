@@ -3,6 +3,7 @@
 Cette version couvre le diagnostic. La zone console est présente mais désactivée :
 le pilotage des tables de mixage viendra dans une phase ultérieure.
 """
+
 from __future__ import annotations
 
 import logging
@@ -15,40 +16,84 @@ import pyqtgraph as pg
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
-    QAbstractItemView, QApplication, QButtonGroup, QCheckBox, QComboBox, QDoubleSpinBox,
-    QFileDialog, QGridLayout, QGroupBox, QHBoxLayout, QHeaderView, QLabel, QLineEdit,
-    QMainWindow, QMessageBox, QProgressBar, QPushButton, QRadioButton, QSpinBox, QSplitter,
-    QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget,
+    QAbstractItemView,
+    QApplication,
+    QButtonGroup,
+    QCheckBox,
+    QComboBox,
+    QDoubleSpinBox,
+    QFileDialog,
+    QGridLayout,
+    QGroupBox,
+    QHBoxLayout,
+    QHeaderView,
+    QLabel,
+    QLineEdit,
+    QMainWindow,
+    QMessageBox,
+    QProgressBar,
+    QPushButton,
+    QRadioButton,
+    QSpinBox,
+    QSplitter,
+    QTableWidget,
+    QTableWidgetItem,
+    QVBoxLayout,
+    QWidget,
 )
 
-from ..analysis.align import MAX_WINDOW_MS, REFERENCE_MODES, AnalysisParams, Status, \
-    TrackResult, simulate_alignment
+from ..analysis.align import (
+    MAX_WINDOW_MS,
+    REFERENCE_MODES,
+    AnalysisParams,
+    Status,
+    TrackResult,
+    simulate_alignment,
+)
 from ..audio.files import AudioFileError, load_wavs
 from ..roles import ROLE_LABELS, role_label
-from ..storage import Assignment, StorageError, Voice, check_assignment, load_assignment, \
-    save_assignment, setup_logging
+from ..storage import (
+    Assignment,
+    StorageError,
+    Voice,
+    check_assignment,
+    load_assignment,
+    save_assignment,
+    setup_logging,
+)
 from .workers import MeasureOutcome, MeasureRequest, MeasureWorker, start_in_thread
 
 log = logging.getLogger(__name__)
 
-COL_ROLE, COL_CHANNEL, COL_CONSOLE, COL_ENABLED = range(4)   # tableau d'affectation
+COL_ROLE, COL_CHANNEL, COL_CONSOLE, COL_ENABLED = range(4)  # tableau d'affectation
 DEFAULT_ROWS = [("oh_g", 1), ("oh_d", 2), ("sn", 3), ("kick", 4), ("tom1", 5)]
 REFERENCE_TEXT = {"somme": "Somme OH G + OH D", "oh_g": "OH G seul", "oh_d": "OH D seul"}
-RESULT_COLUMNS = ["Voie", "Retard (ms)", "Éch.", "cm", "Écart-type (ms)", "Polarité", "État",
-                  "Frappes", "Remarque"]
+RESULT_COLUMNS = [
+    "Voie",
+    "Retard (ms)",
+    "Éch.",
+    "cm",
+    "Écart-type (ms)",
+    "Polarité",
+    "État",
+    "Frappes",
+    "Remarque",
+]
 STATUS_COLORS = {Status.STABLE: "#2e7d32", Status.UNSTABLE: "#ef6c00"}
 STATUS_COLOR_OTHER = "#c62828"
-VALIDITY_NOTE = ("Toutes les voies doivent passer par la même horloge et le même chemin de "
-                 "conversion, et être prélevées AVANT le retard de la console. "
-                 "L'outil ne peut pas le vérifier.\n"
-                 "Pendant la balance : une seule frappe à la fois, chaque fût frappé seul.")
-VIEW_BEFORE_MS = 5.0    # vue initiale des courbes autour de la première frappe
+VALIDITY_NOTE = (
+    "Toutes les voies doivent passer par la même horloge et le même chemin de "
+    "conversion, et être prélevées AVANT le retard de la console. "
+    "L'outil ne peut pas le vérifier.\n"
+    "Pendant la balance : une seule frappe à la fois, chaque fût frappé seul."
+)
+VIEW_BEFORE_MS = 5.0  # vue initiale des courbes autour de la première frappe
 VIEW_AFTER_MS = 40.0
 THREAD_STOP_WAIT_MS = 7_000
 
 
 class MainWindow(QMainWindow):
-    measure_done = Signal()   # émis après affichage d'un résultat ou d'une erreur
+    measure_done = Signal()  # émis après affichage d'un résultat ou d'une erreur
 
     def __init__(self) -> None:
         super().__init__()
@@ -115,8 +160,12 @@ class MainWindow(QMainWindow):
 
         self.console_group = QGroupBox("Console")
         cl = QVBoxLayout(self.console_group)
-        cl.addWidget(QLabel("Pilotage des tables de mixage : phase suivante.\n"
-                            "Les retards mesurés sont à reporter à la main."))
+        cl.addWidget(
+            QLabel(
+                "Pilotage des tables de mixage : phase suivante.\n"
+                "Les retards mesurés sont à reporter à la main."
+            )
+        )
         self.console_group.setEnabled(False)
         row.addWidget(self.console_group, stretch=1)
         return box
@@ -127,7 +176,10 @@ class MainWindow(QMainWindow):
             self.set_files(paths)
 
     def set_files(self, paths: list[str]) -> None:
-        """Choisit les fichiers source ; si ce sont des mono nommés par rôle, remplit l'affectation."""
+        """Choisit les fichiers source.
+
+        Si ce sont des WAV mono nommés par rôle (sn.wav…), remplit l'affectation.
+        """
         try:
             rec = load_wavs(paths)
         except AudioFileError as exc:
@@ -138,12 +190,14 @@ class MainWindow(QMainWindow):
         self.files_edit.setText("; ".join(Path(p).name for p in paths))
         self.tracks_label.setText(
             f"{rec.fs} Hz, {rec.tracks.shape[0] / rec.fs:.1f} s — canaux : "
-            + ", ".join(f"{i} = {n}" for i, n in enumerate(rec.names, start=1)))
+            + ", ".join(f"{i} = {n}" for i, n in enumerate(rec.names, start=1))
+        )
         if len(paths) > 1 and all(n in ROLE_LABELS for n in rec.names):
             self.set_assignment_rows([(n, i) for i, n in enumerate(rec.names, start=1)])
 
     def _refresh_devices(self) -> None:
         from ..audio.capture import AudioCaptureError, list_input_devices
+
         self.device_combo.clear()
         try:
             devices = list_input_devices()
@@ -153,8 +207,10 @@ class MainWindow(QMainWindow):
         for d in devices:
             self.device_combo.addItem(f"{d.name} [{d.hostapi}] — {d.max_inputs} entrées", d.index)
         if sys.platform == "win32" and not any(d.is_asio for d in devices):
-            self.show_error("Aucun périphérique ASIO détecté. Vérifier l'installation du pilote "
-                            "et la prise en charge d'ASIO par sounddevice.")
+            self.show_error(
+                "Aucun périphérique ASIO détecté. Vérifier l'installation du pilote "
+                "et la prise en charge d'ASIO par sounddevice."
+            )
 
     # --- zone 2 : affectation des voies ---------------------------------------
 
@@ -162,16 +218,20 @@ class MainWindow(QMainWindow):
         box = QGroupBox("Affectation des voies")
         v = QVBoxLayout(box)
         self.assign_table = QTableWidget(0, 4)
-        self.assign_table.setHorizontalHeaderLabels(["Rôle", "Canal audio", "Voie console",
-                                                     "Actif"])
+        self.assign_table.setHorizontalHeaderLabels(
+            ["Rôle", "Canal audio", "Voie console", "Actif"]
+        )
         self.assign_table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
         self.assign_table.verticalHeader().setVisible(False)
         v.addWidget(self.assign_table)
 
         buttons = QHBoxLayout()
-        for text, slot in (("Ajouter", self._add_row), ("Supprimer", self._remove_row),
-                           ("Charger…", self._load_assignment),
-                           ("Enregistrer…", self._save_assignment)):
+        for text, slot in (
+            ("Ajouter", self._add_row),
+            ("Supprimer", self._remove_row),
+            ("Charger…", self._load_assignment),
+            ("Enregistrer…", self._save_assignment),
+        ):
             b = QPushButton(text)
             b.clicked.connect(slot)
             buttons.addWidget(b)
@@ -198,13 +258,13 @@ class MainWindow(QMainWindow):
         roles = QComboBox()
         for key, label in ROLE_LABELS.items():
             roles.addItem(label, key)
-        if roles.findData(voice.role) < 0:          # rôle libre venu d'un fichier JSON
+        if roles.findData(voice.role) < 0:  # rôle libre venu d'un fichier JSON
             roles.addItem(voice.role, voice.role)
         roles.setCurrentIndex(roles.findData(voice.role))
         channel = QSpinBox()
         channel.setRange(1, 128)
         channel.setValue(voice.channel)
-        console = QSpinBox()          # 0 affiché « — » : pas de voie console associée
+        console = QSpinBox()  # 0 affiché « — » : pas de voie console associée
         console.setRange(0, 288)
         console.setSpecialValueText("—")
         console.setValue(voice.console or 0)
@@ -217,8 +277,10 @@ class MainWindow(QMainWindow):
         self.assign_table.setItem(r, COL_ENABLED, enabled)
 
     def _add_row(self) -> None:
-        used = {self.assign_table.cellWidget(r, COL_CHANNEL).value()
-                for r in range(self.assign_table.rowCount())}
+        used = {
+            self.assign_table.cellWidget(r, COL_CHANNEL).value()
+            for r in range(self.assign_table.rowCount())
+        }
         next_channel = next(c for c in range(1, 129) if c not in used)
         self._append_row(Voice("tom1", next_channel))
 
@@ -233,11 +295,14 @@ class MainWindow(QMainWindow):
         table = self.assign_table
         for r in range(table.rowCount()):
             console = table.cellWidget(r, COL_CONSOLE).value()
-            voices.append(Voice(
-                role=table.cellWidget(r, COL_ROLE).currentData(),
-                channel=table.cellWidget(r, COL_CHANNEL).value(),
-                console=console or None,
-                enabled=table.item(r, COL_ENABLED).checkState() == Qt.Checked))
+            voices.append(
+                Voice(
+                    role=table.cellWidget(r, COL_ROLE).currentData(),
+                    channel=table.cellWidget(r, COL_CHANNEL).value(),
+                    console=console or None,
+                    enabled=table.item(r, COL_ENABLED).checkState() == Qt.Checked,
+                )
+            )
         assignment = Assignment(self.reference_combo.currentData(), tuple(voices))
         check_assignment(assignment)
         return assignment
@@ -255,8 +320,9 @@ class MainWindow(QMainWindow):
         self.reference_combo.setCurrentIndex(self.reference_combo.findData(assignment.reference))
 
     def _save_assignment(self) -> None:
-        path, _ = QFileDialog.getSaveFileName(self, "Enregistrer l'affectation", "",
-                                              "JSON (*.json)")
+        path, _ = QFileDialog.getSaveFileName(
+            self, "Enregistrer l'affectation", "", "JSON (*.json)"
+        )
         if not path:
             return
         try:
@@ -329,9 +395,11 @@ class MainWindow(QMainWindow):
         self._thread = start_in_thread(self._worker, self)
 
     def _build_request(self) -> MeasureRequest:
-        params = AnalysisParams(window_ms=self.window_spin.value(),
-                                threshold_db=self.threshold_spin.value(),
-                                phat=self.phat_check.isChecked())
+        params = AnalysisParams(
+            window_ms=self.window_spin.value(),
+            threshold_db=self.threshold_spin.value(),
+            phat=self.phat_check.isChecked(),
+        )
         assignment = self.current_assignment()
         if self.files_radio.isChecked():
             if not self._files:
@@ -339,9 +407,13 @@ class MainWindow(QMainWindow):
             return MeasureRequest(assignment, params, files=tuple(self._files))
         if self.device_combo.currentData() is None:
             raise ValueError("Choisir un périphérique (bouton Actualiser).")
-        return MeasureRequest(assignment, params, device=self.device_combo.currentData(),
-                              fs=self.fs_combo.currentData(),
-                              duration_s=self.duration_spin.value())
+        return MeasureRequest(
+            assignment,
+            params,
+            device=self.device_combo.currentData(),
+            fs=self.fs_combo.currentData(),
+            duration_s=self.duration_spin.value(),
+        )
 
     def _finish_run(self) -> None:
         self._thread = None
@@ -400,8 +472,9 @@ class MainWindow(QMainWindow):
         elif not math.isnan(outcome.kit.oh_spread_ms):
             notes.append(f"Overheads : écart OH G / OH D {outcome.kit.oh_spread_ms:.3f} ms.")
         if outcome.overflows:
-            notes.append(f"Attention : {outcome.overflows} bloc(s) audio perdu(s) pendant "
-                         "la capture.")
+            notes.append(
+                f"Attention : {outcome.overflows} bloc(s) audio perdu(s) pendant la capture."
+            )
         self.notes_label.setText("\n".join(notes))
 
     def _show_selected_track(self) -> None:
@@ -416,23 +489,28 @@ class MainWindow(QMainWindow):
         t_ms = np.arange(len(ref)) / outcome.fs * 1e3
         label = role_label(role)
 
-        for plot, track in ((self.before_plot, close),
-                            (self.after_plot, simulate_alignment(close, result))):
+        for plot, track in (
+            (self.before_plot, close),
+            (self.after_plot, simulate_alignment(close, result)),
+        ):
             plot.clear()
             _add_curve(plot, t_ms, _normalized(ref), "#1565c0", "Référence")
             _add_curve(plot, t_ms, _normalized(track), "#ef6c00", label)
         if result.strikes:
             first_ms = result.strikes[0].onset / outcome.fs * 1e3
-            self.before_plot.setXRange(first_ms - VIEW_BEFORE_MS, first_ms + VIEW_AFTER_MS,
-                                       padding=0)
+            self.before_plot.setXRange(
+                first_ms - VIEW_BEFORE_MS, first_ms + VIEW_AFTER_MS, padding=0
+            )
 
         self.corr_plot.clear()
         if result.example_corr is not None:
-            self.corr_plot.plot(result.example_lags_ms, result.example_corr,
-                                pen=pg.mkPen("#6a1b9a"), name=label)
+            self.corr_plot.plot(
+                result.example_lags_ms, result.example_corr, pen=pg.mkPen("#6a1b9a"), name=label
+            )
             if not math.isnan(result.delay_samples):
-                self.corr_plot.addItem(pg.InfiniteLine(result.delay_ms, angle=90,
-                                                       pen=pg.mkPen("#c62828", width=2)))
+                self.corr_plot.addItem(
+                    pg.InfiniteLine(result.delay_ms, angle=90, pen=pg.mkPen("#c62828", width=2))
+                )
 
     # --- divers -------------------------------------------------------------
 
@@ -452,11 +530,21 @@ def _result_cells(role: str, r: TrackResult) -> list[str]:
     if math.isnan(r.delay_samples):
         numbers = ["—"] * 4
     else:
-        numbers = [f"{r.delay_ms:.3f}", f"{r.delay_samples:.1f}", f"{r.distance_cm:.1f}",
-                   f"{r.std_ms:.3f}"]
+        numbers = [
+            f"{r.delay_ms:.3f}",
+            f"{r.delay_samples:.1f}",
+            f"{r.distance_cm:.1f}",
+            f"{r.std_ms:.3f}",
+        ]
     polarity = {True: "inversée", False: "normale", None: "?"}[r.inverted]
-    return [role_label(role), *numbers, polarity, r.status.value,
-            f"{r.n_valid}/{len(r.strikes)}", r.message]
+    return [
+        role_label(role),
+        *numbers,
+        polarity,
+        r.status.value,
+        f"{r.n_valid}/{len(r.strikes)}",
+        r.message,
+    ]
 
 
 def _add_curve(plot: pg.PlotWidget, x: np.ndarray, y: np.ndarray, color: str, name: str) -> None:

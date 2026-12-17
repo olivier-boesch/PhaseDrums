@@ -2,6 +2,7 @@
 
 Ce module ne dépend ni de Qt ni du réseau.
 """
+
 from __future__ import annotations
 
 import enum
@@ -16,7 +17,7 @@ from .xcorr import Peak, cross_correlate, find_peak
 
 SPEED_OF_SOUND = 343.0  # m/s, à 20 °C
 OH_SPREAD_LIMIT_MS = 0.1
-WINDOW_MARGIN_MS = 5.0    # fenêtre minimale = retard maximal recherché + cette marge
+WINDOW_MARGIN_MS = 5.0  # fenêtre minimale = retard maximal recherché + cette marge
 MAX_WINDOW_MS = 50.0
 
 
@@ -32,10 +33,10 @@ class Status(enum.Enum):
 class AnalysisParams:
     threshold_db: float = -20.0
     dead_time_ms: float = 150.0
-    window_ms: float = 20.0       # de min_window_ms à MAX_WINDOW_MS
+    window_ms: float = 20.0  # de min_window_ms à MAX_WINDOW_MS
     pre_ms: float = 2.0
-    window_type: str = "tukey"    # "tukey" ou "hann"
-    tukey_alpha: float = 0.1      # flancs courts : l'attaque (à 2 ms) reste dans le plateau
+    window_type: str = "tukey"  # "tukey" ou "hann"
+    tukey_alpha: float = 0.1  # flancs courts : l'attaque (à 2 ms) reste dans le plateau
     # GCC-PHAT par défaut (décision du 16/12/2026) : en corrélation simple, la grosse
     # caisse donnait des mesures fausses marquées « stables » (voir README, Constats).
     phat: bool = True
@@ -50,11 +51,16 @@ class AnalysisParams:
 
     def __post_init__(self) -> None:
         if not self.min_window_ms <= self.window_ms <= MAX_WINDOW_MS:
-            raise ValueError(f"La fenêtre doit être comprise entre {self.min_window_ms:g} et "
-                             f"{MAX_WINDOW_MS:g} ms (retard maximal recherché "
-                             f"{self.max_delay_ms:g} ms + {WINDOW_MARGIN_MS:g} ms).")
+            raise ValueError(
+                f"La fenêtre doit être comprise entre {self.min_window_ms:g} et "
+                f"{MAX_WINDOW_MS:g} ms (retard maximal recherché "
+                f"{self.max_delay_ms:g} ms + {WINDOW_MARGIN_MS:g} ms)."
+            )
         if self.window_type not in ("tukey", "hann"):
             raise ValueError("Fenêtre : 'tukey' ou 'hann'.")
+
+
+DEFAULT_PARAMS = AnalysisParams()  # figé : partageable sans risque
 
 
 @dataclass(frozen=True)
@@ -102,8 +108,13 @@ def _window(params: AnalysisParams, n: int) -> np.ndarray:
     return get_window(("tukey", params.tukey_alpha), n, fftbins=False)
 
 
-def measure(ref: np.ndarray, close: np.ndarray, fs: int,
-            params: AnalysisParams = AnalysisParams(), name: str = "") -> TrackResult:
+def measure(
+    ref: np.ndarray,
+    close: np.ndarray,
+    fs: int,
+    params: AnalysisParams = DEFAULT_PARAMS,
+    name: str = "",
+) -> TrackResult:
     """Mesure le retard (référence par rapport au micro rapproché) et la polarité."""
     ref = np.asarray(ref, dtype=float)
     close = np.asarray(close, dtype=float)
@@ -117,14 +128,14 @@ def measure(ref: np.ndarray, close: np.ndarray, fs: int,
 
     strikes: list[StrikeMeasure] = []
     example: tuple[np.ndarray, np.ndarray] | None = None
-    for onset in detect_onsets(close, fs, threshold_db=params.threshold_db,
-                               dead_time_ms=params.dead_time_ms):
+    for onset in detect_onsets(
+        close, fs, threshold_db=params.threshold_db, dead_time_ms=params.dead_time_ms
+    ):
         start = onset - pre
         stop = start + win
         if start < 0 or stop > len(close):
             continue
-        lags, corr = cross_correlate(ref[start:stop] * w, close[start:stop] * w,
-                                     phat=params.phat)
+        lags, corr = cross_correlate(ref[start:stop] * w, close[start:stop] * w, phat=params.phat)
         peak: Peak = find_peak(lags, corr, max_lag)
         strikes.append(StrikeMeasure(int(onset), peak.lag, peak.inverted, peak.at_bound))
         if example is None and not peak.at_bound:
@@ -140,11 +151,14 @@ def measure(ref: np.ndarray, close: np.ndarray, fs: int,
     if len(valid) < params.min_strikes:
         if n_bound >= params.min_strikes:
             result.status = Status.REJECTED
-            result.message = (f"Retard hors de la plage ±{params.max_delay_ms:g} ms "
-                              f"(≈ {params.max_delay_ms * 0.0343:.1f} m).")
+            result.message = (
+                f"Retard hors de la plage ±{params.max_delay_ms:g} ms "
+                f"(≈ {params.max_delay_ms * 0.0343:.1f} m)."
+            )
         else:
-            result.message = (f"{len(valid)} frappe(s) exploitable(s) sur "
-                              f"{params.min_strikes} minimum.")
+            result.message = (
+                f"{len(valid)} frappe(s) exploitable(s) sur {params.min_strikes} minimum."
+            )
         return result
 
     delays = np.array([s.delay_samples for s in valid])
@@ -158,12 +172,15 @@ def measure(ref: np.ndarray, close: np.ndarray, fs: int,
         result.message = "Polarités non unanimes selon les frappes."
     elif result.std_ms > params.max_std_ms:
         result.status = Status.UNSTABLE
-        result.message = (f"Écart-type {result.std_ms:.3f} ms > "
-                          f"{params.max_std_ms:g} ms : frappes incohérentes.")
+        result.message = (
+            f"Écart-type {result.std_ms:.3f} ms > {params.max_std_ms:g} ms : frappes incohérentes."
+        )
     elif result.delay_samples < 0:
         result.status = Status.NEGATIVE
-        result.message = ("Le micro rapproché arrive après la référence : retard négatif "
-                          "non applicable. Changer de référence.")
+        result.message = (
+            "Le micro rapproché arrive après la référence : retard négatif "
+            "non applicable. Changer de référence."
+        )
     else:
         result.status = Status.STABLE
     if result.status is Status.UNSTABLE and not params.phat:
@@ -207,25 +224,36 @@ def build_reference(oh_l: np.ndarray, oh_r: np.ndarray, mode: str = "somme") -> 
     raise ValueError(f"Référence inconnue : {mode!r} (attendu : {', '.join(REFERENCE_MODES)}).")
 
 
-def check_overheads(oh_l: np.ndarray, oh_r: np.ndarray, snare: np.ndarray, fs: int,
-                    params: AnalysisParams = AnalysisParams()) -> tuple[float, str | None]:
+def check_overheads(
+    oh_l: np.ndarray,
+    oh_r: np.ndarray,
+    snare: np.ndarray,
+    fs: int,
+    params: AnalysisParams = DEFAULT_PARAMS,
+) -> tuple[float, str | None]:
     """Mesure chaque OH contre la caisse claire ; avertit si l'écart dépasse 0,1 ms."""
     left = measure(oh_l, snare, fs, params, "OH G")
     right = measure(oh_r, snare, fs, params, "OH D")
     if not (left.applicable and right.applicable):
-        return math.nan, ("Vérification des overheads impossible : "
-                          f"OH G {left.status.value}, OH D {right.status.value}.")
+        return math.nan, (
+            "Vérification des overheads impossible : "
+            f"OH G {left.status.value}, OH D {right.status.value}."
+        )
     diff = abs(left.delay_ms - right.delay_ms)
     if diff > OH_SPREAD_LIMIT_MS:
-        return diff, ("Overheads non équidistants de la caisse claire, la somme est étalée ; "
-                      "corriger la position à la prise.")
+        return diff, (
+            "Overheads non équidistants de la caisse claire, la somme est étalée ; "
+            "corriger la position à la prise."
+        )
     return diff, None
 
 
 # --- quantification et erreur résiduelle (§ 4.6) --------------------------
 
-def quantize(ms: float, step_ms: float | None, max_ms: float,
-             min_ms: float = 0.0) -> tuple[float, bool]:
+
+def quantize(
+    ms: float, step_ms: float | None, max_ms: float, min_ms: float = 0.0
+) -> tuple[float, bool]:
     """Borne à [0, max_ms], arrondit au pas. Renvoie (valeur, bornée ?).
 
     `min_ms` > 0 : plus petite valeur non nulle réglable (0 = retard coupé).
