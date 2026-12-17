@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "phasedrums"
+version = "0.1.0"
+description = "Mesure du décalage et de la polarité des micros de batterie, envoi des retards à la console"
+requires-python = ">=3.11"
+dependencies = [
+    "numpy",
+    "scipy",
+    "soundfile",
+    "sounddevice",
+    "python-osc",
+    "PySide6-Essentials",
+    "pyqtgraph",
+]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[project.scripts]
+phasedrums = "phasedrums.__main__:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src", "tests"]
+testpaths = ["tests"]
